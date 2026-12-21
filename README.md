@@ -95,7 +95,7 @@ So far, we are supporting the following games:
 - <strong align="left">Apex Legends</strong> <img src="https://imgur.com/AbF7UW5.jpg" height="17px"/>
 - <strong align="left">Artifact</strong> <img src="https://i.imgur.com/DblOFap.png" height="17px"/>
 - <strong align="left">Cities: Skylines</strong> <img src="https://imgur.com/zRjxsWw.jpg" height="17px"/>
-- <strong align="left">Counter-Strike: Global Offensive</strong> <img src="https://i.imgur.com/2ONuRD3.png" height="17px"/>
+- <strong align="left">Counter-Strike 2</strong> <img src="https://i.imgur.com/2ONuRD3.png" height="17px"/>
 - <strong align="left">Cyberpunk 2077</strong> <img src="https://imgur.com/rKu7F5P.jpg" height="17px"/>
 - <strong align="left">Dave the Diver</strong> <img src="https://imgur.com/9yjvwxa.jpg" height="17px"/>
 - <strong align="left">Dead by Daylight</strong> <img src="https://imgur.com/fVn0tRs.jpg" height="17px"/>
@@ -153,4 +153,4 @@ We are providing the bot under the GPL-3.0 License. Read more [here](LICENSE).
 
 Please note that this project is not affiliated with any games or corporations it posts updates for.
 
-**Artifact**, **CS:GO**, **Dota 2**, **Steam**, **Team Fortress 2** and **Dota Underlords** are registered trademarks of Valve Corporation.
+**Artifact**, **Counter-Strike**, **Dota 2**, **Steam**, **Team Fortress 2** and **Dota Underlords** are registered trademarks of Valve Corporation.
