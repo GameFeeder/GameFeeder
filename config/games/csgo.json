@@ -14,6 +14,6 @@
   "icon": "https://i.imgur.com/2ONuRD3.png",
   "providers": {
     "steam": { "appID": 730 },
-    "rss": [{ "label": "CS:GO Blog", "url": "https://blog.counter-strike.net/index.php/feed/" }]
+    "rss": []
   }
 }
