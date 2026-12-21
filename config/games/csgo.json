@@ -1,7 +1,10 @@
 {
   "name": "csgo",
-  "label": "Counter-Strike: Global Offensive",
+  "label": "Counter-Strike 2",
   "aliases": [
+    "counter-strike 2",
+    "counter strike 2",
+    "cs2",
     "counter-strike: global offensive",
     "counter strike global offensive",
     "counter-strike",
@@ -11,9 +14,9 @@
     "cs:go"
   ],
   "color": "#000000",
-  "icon": "https://i.imgur.com/2ONuRD3.png",
+  "icon": "https://i.imgur.com/pCAdknR.jpeg",
   "providers": {
     "steam": { "appID": 730 },
-    "rss": [{ "label": "CS:GO Blog", "url": "https://blog.counter-strike.net/index.php/feed/" }]
+    "rss": []
   }
 }
