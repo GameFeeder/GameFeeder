@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import { URL, URLSearchParams } from 'url';
 import Logger from '../logger.js';
 import rollbar_client from '../util/rollbar_client.js';
-import SteamAppNews, { SteamAppNewsResponse } from './steam_app_news.js';
+import SteamAppNews, { type SteamAppNewsResponse } from './steam_app_news.js';
 
 /** The timeout duration in ms for all API requests. */
 const REQUEST_TIMEOUT = 10000;
@@ -49,7 +49,6 @@ export default class SteamWebAPI {
     };
 
     try {
-      // TODO: Fix that the formatting is currently lost when retrieving the content of the post
       const uri = new URL('https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/');
       const params = new URLSearchParams(newsOptions);
       uri.search = params.toString();

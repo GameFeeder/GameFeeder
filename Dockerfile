@@ -1,4 +1,4 @@
-ARG NODE_VERSION=24.16.0
+ARG NODE_VERSION
 
 FROM node:${NODE_VERSION}-alpine AS production-dependencies
 WORKDIR /app
@@ -14,11 +14,13 @@ FROM workspace AS build-dependencies
 RUN npm run build
 
 FROM node:${NODE_VERSION}-alpine AS production
+ARG VERSION=0.0.0-dont-touch
 WORKDIR /app
 COPY ./package.json .
+RUN npm pkg set version=${VERSION}
 COPY --from=build-dependencies /app/dist ./dist
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY ./config/games ./config/games
 ENV NODE_ENV=production
 ENV LOG_LEVEL=info
-CMD ["node", "--loader", "commonjs-extension-resolution-loader", "/app/dist/src/_main.js"]
+CMD ["node", "/app/dist/src/_main.js"]
