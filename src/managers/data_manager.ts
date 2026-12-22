@@ -126,8 +126,14 @@ export default class DataManager {
         );`,
       );
       this.db = db;
-      this.importLegacyFiles();
-      this.seedProviders(db);
+      try {
+        this.importLegacyFiles();
+        this.seedProviders(db);
+      } catch (error) {
+        // Don't continue with a database that is missing the legacy data
+        this.closeDb();
+        throw error;
+      }
     }
     return this.db;
   }
@@ -198,6 +204,7 @@ export default class DataManager {
       .prepare('SELECT platform, channel_id, game FROM subscriptions')
       .all() as SubscriptionRow[];
 
+    const subscribers = new Map<string, Subscriber>();
     for (const channel of channels) {
       const subscriber: Subscriber = { gameSubs: [], id: channel.channel_id };
       if (channel.label !== null) {
@@ -213,12 +220,11 @@ export default class DataManager {
         data[channel.platform] = [];
       }
       data[channel.platform].push(subscriber);
+      subscribers.set(`${channel.platform}:${channel.channel_id}`, subscriber);
     }
 
     for (const subscription of subscriptions) {
-      const subscriber = data[subscription.platform]?.find((sub) => {
-        return sub.id === subscription.channel_id;
-      });
+      const subscriber = subscribers.get(`${subscription.platform}:${subscription.channel_id}`);
       subscriber?.gameSubs.push(subscription.game);
     }
 
@@ -242,15 +248,17 @@ export default class DataManager {
 
       for (const platform of Object.keys(data)) {
         for (const subscriber of data[platform]) {
+          // Old JSON files may contain numeric IDs, which SQLite would store as '123.0'
+          const channelID = String(subscriber.id);
           insertChannel.run(
             platform,
-            subscriber.id,
+            channelID,
             subscriber.label ?? null,
             subscriber.prefix ?? null,
             subscriber.disabled === undefined ? null : Number(subscriber.disabled),
           );
-          for (const game of subscriber.gameSubs) {
-            insertSubscription.run(platform, subscriber.id, game);
+          for (const game of subscriber.gameSubs ?? []) {
+            insertSubscription.run(platform, channelID, game);
           }
         }
       }

@@ -77,6 +77,25 @@ describe('Data manager', () => {
       expect(FS.existsSync(Path.join(tempDir, 'updater_data.json.bak'))).toBe(true);
     });
 
+    test('imports numeric channel IDs as they are', () => {
+      FS.writeFileSync(
+        Path.join(tempDir, 'subscriber_data.json'),
+        JSON.stringify({ discord: [], telegram: [{ gameSubs: ['dota'], id: -1001234567890 }] }),
+      );
+
+      expect(DataManager.getSubscriberData().telegram).toEqual([
+        { gameSubs: ['dota'], id: '-1001234567890' },
+      ]);
+    });
+
+    test('does not continue without the legacy data if the import fails', () => {
+      FS.writeFileSync(Path.join(tempDir, 'subscriber_data.json'), '{ broken');
+
+      expect(() => DataManager.getSubscriberData()).toThrow();
+      expect(() => DataManager.getSubscriberData()).toThrow();
+      expect(FS.existsSync(Path.join(tempDir, 'subscriber_data.json'))).toBe(true);
+    });
+
     test('does not import the legacy files again', () => {
       // Trigger the migration, then overwrite the imported data
       const newData: SubscriberData = { discord: [], telegram: [{ gameSubs: [], id: '789' }] };
