@@ -2,6 +2,8 @@ name: coverage
 
 permissions:
   contents: read
+  # Used to authenticate with Codecov
+  id-token: write
 
 on:
   push:
@@ -33,4 +35,9 @@ jobs:
         run: npm run coverage
 
       - name: Upload coverage to codecov
-        run: bash <(curl -s https://codecov.io/bash)
+        # Pull requests from forks and Dependabot can't authenticate with Codecov
+        if: github.event_name == 'push'
+        uses: codecov/codecov-action@v5
+        with:
+          use_oidc: true
+          fail_ci_if_error: true
