@@ -215,8 +215,9 @@ export default abstract class BotClient {
       // Unsubscribe
       sub.gameSubs = sub.gameSubs.filter((gameName: string) => gameName !== game.name);
 
-      // Remove unnecessary entries
-      if (sub.gameSubs.length === 0 && !sub.prefix && !sub.label) {
+      // Remove unnecessary entries. Custom prefixes are not in use anymore and can't be reset,
+      // so a leftover one is no reason to keep the data.
+      if (sub.gameSubs.length === 0 && !sub.label) {
         this.logger.debug(`Removing unnecessary entry for channel ${channel.label}...`);
         subs.splice(existingSubId, 1);
       } else {

@@ -12,6 +12,14 @@ import { limitEnd, removeSmallerEqThan } from '../util/array_util.js';
 import rollbar_client from '../util/rollbar_client.js';
 import Provider from './provider.js';
 
+/** The details of a patch, as far as we use them. */
+interface DotaPatchDetails {
+  general_notes?: { title?: string; generic?: unknown[] }[];
+  heroes?: unknown[];
+  items?: unknown[];
+  neutral_items?: unknown[];
+}
+
 interface DotaPatch {
   patch_number: string;
   patch_name: string;
@@ -84,32 +92,16 @@ export default class DotaProvider extends Provider {
     }
   }
 
-  /** Summarizes what a patch changed.
+  /** Gets a summary of what a patch changed.
    *
-   * The datafeed gives no prose to parse, only counts, so the summary is built
-   * as a tree directly rather than written out as markup and read back.
+   * @param version - The patch number of the patch.
    */
   async getPatchDetails(version: string): Promise<RootNode> {
     try {
       const response = await fetch(
         `https://www.dota2.com/datafeed/patchnotes?version=${version}&language=english`,
       );
-      const body = await response.text();
-      const patchDetails = JSON.parse(body);
-      const counts: [number, string][] = [
-        [patchDetails.generic?.length ?? 0, 'generic'],
-        [patchDetails.heroes?.length ?? 0, 'hero'],
-        [patchDetails.items?.length ?? 0, 'item'],
-        [patchDetails.neutral_items?.length ?? 0, 'neutral item'],
-      ];
-
-      return doc(
-        list(
-          ...counts.map(([count, label]) =>
-            listItem(paragraph(text(`${count} ${label} ${count === 1 ? 'change' : 'changes'}`))),
-          ),
-        ),
-      );
+      return DotaProvider.summarizePatch(JSON.parse(await response.text()));
     } catch (error) {
       rollbar_client.reportCaughtError(
         `Failed to get Dota patch details for version ${version}`,
@@ -118,5 +110,32 @@ export default class DotaProvider extends Provider {
       );
       return doc();
     }
+  }
+
+  /** Summarizes what a patch changed.
+   *
+   * The datafeed gives no prose to parse, only counts, so the summary is built
+   * as a tree directly rather than written out as markup and read back.
+   */
+  static summarizePatch(patch: DotaPatchDetails): RootNode {
+    // The general notes are grouped into sections
+    const genericCount = (patch.general_notes ?? []).reduce(
+      (count, section) => count + (section.generic?.length ?? 0),
+      0,
+    );
+    const counts: [number, string][] = [
+      [genericCount, 'generic'],
+      [patch.heroes?.length ?? 0, 'hero'],
+      [patch.items?.length ?? 0, 'item'],
+      [patch.neutral_items?.length ?? 0, 'neutral item'],
+    ];
+
+    return doc(
+      list(
+        ...counts.map(([count, label]) =>
+          listItem(paragraph(text(`${count} ${label} ${count === 1 ? 'change' : 'changes'}`))),
+        ),
+      ),
+    );
   }
 }
