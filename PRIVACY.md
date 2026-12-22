@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last Updated: January 25, 2026**
+**Last Updated: December 22, 2026**
 
 ## Introduction
 
@@ -29,7 +29,6 @@ When you use GameFeeder, we automatically collect the following data:
 
 #### Subscription Data
 - **Game Subscriptions**: Which games you have subscribed to for notifications
-- **Custom Prefixes**: Custom command prefixes you have set for your server/channel
 - **Channel Labels**: Optional labels set by bot administrators for debugging purposes
 
 ### 3. Information We Do NOT Collect
@@ -49,8 +48,8 @@ We use the collected information solely for the following purposes:
 
 1. **Service Delivery**: To send game update notifications to channels that have subscribed to specific games
 2. **Command Processing**: To execute commands and verify user permissions (admin/owner roles)
-3. **Configuration Management**: To remember your game subscriptions and custom prefix settings
-4. **Bot Functionality**: To respond to commands like `!games`, `!stats`, `!help`, etc.
+3. **Configuration Management**: To remember your game subscriptions
+4. **Bot Functionality**: To respond to commands like `/games`, `/stats`, `/help`, etc.
 5. **Debugging and Support**: To troubleshoot issues and provide technical support
 6. **Service Improvement**: To analyze usage patterns and improve bot functionality
 
@@ -81,9 +80,9 @@ For users in the European Union, our legal basis for processing your data is:
 We retain your data as follows:
 
 - **Active Subscription Data**: Retained while you maintain active game subscriptions
-- **Custom Prefix Settings**: Retained until you reset the prefix to default
+- **Custom Prefixes**: No longer in use. Prefixes set in the past are deleted together with your subscription data
 - **Channel Labels**: Retained until removed by bot administrators
-- **Deleted Data**: When you unsubscribe from all feeds and reset your prefix, all associated data is removed from our systems within 30 days
+- **Deleted Data**: When you unsubscribe from all feeds, all associated data is removed from our systems within 30 days
 
 ## Data Sharing and Third Parties
 
@@ -96,6 +95,7 @@ We retain your data as follows:
 
 ### We MAY Share Data With:
 - **Discord/Telegram**: We interact with their APIs to deliver notifications and respond to commands (as required for bot functionality)
+- **Error Tracking**: We use Rollbar to find and fix problems. Error reports can contain channel IDs and user IDs
 - **Hosting Providers**: Our infrastructure providers who assist in operating the bot (under strict confidentiality agreements)
 - **Legal Requirements**: If required by law, court order, or governmental authority to comply with legal obligations
 
@@ -105,7 +105,7 @@ We retain your data as follows:
 You have the following rights regarding your data:
 
 - **Right to Access**: Request information about what data we hold about you
-- **Right to Deletion**: Request deletion of your data by unsubscribing from all feeds and resetting custom settings
+- **Right to Deletion**: Request deletion of your data by unsubscribing from all feeds
 - **Right to Rectification**: Request correction of inaccurate data
 - **Right to Restriction**: Request limitation of data processing in certain circumstances
 - **Right to Data Portability**: Request your data in a portable format
@@ -115,9 +115,8 @@ You have the following rights regarding your data:
 ### How to Exercise Your Rights
 
 **To Delete Your Data:**
-1. Unsubscribe from all game feeds using the `!unsubscribe <game>` command
-2. Reset your custom prefix using the `!prefix !` command (or default prefix)
-3. Data will be automatically removed from our systems within 30 days
+1. Unsubscribe from all game feeds using the `/unsubscribe <game>` command
+2. Data will be automatically removed from our systems within 30 days
 
 **For Other Requests:**
 - Join our [Discord Support Server](https://discord.gg/hFNRHE5)
@@ -165,22 +164,13 @@ When we make changes:
 
 We encourage you to review this Privacy Policy periodically.
 
-## Discord Privileged Intents
+## Discord Intents
 
-GameFeeder requests the following Discord privileged intents:
+GameFeeder does not request any of Discord's privileged intents:
 
-### Server Members Intent
-- **Purpose**: To verify user permissions (admin/owner) for restricted commands
-- **Data Accessed**: Server member information to check roles and permissions
-- **Why Necessary**: Required to ensure only authorized users can modify bot settings (subscribe/unsubscribe, change prefix)
-
-### Message Content Intent
-- **Status**: REQUIRED
-- **Usage**: GameFeeder does not yet support Discord slash commands, so message content access is required to process prefix-based commands and mentions (Note: Telegram uses native slash commands and is not affected by this requirement)
-
-### Presence Intent
-- **Status**: NOT REQUIRED
-- **Usage**: GameFeeder does not track user presence or activity
+- **Server Members Intent**: Not requested. Discord sends the roles and permissions of a user along with each command, which is how we verify who may change the bot settings.
+- **Message Content Intent**: Not requested. The bot uses slash commands on Discord and does not receive the content of other messages.
+- **Presence Intent**: Not requested. GameFeeder does not track user presence or activity.
 
 ## Open Source Transparency
 
@@ -196,7 +186,8 @@ GameFeeder relies on the following external services:
 
 1. **Discord API**: For Discord bot functionality (subject to [Discord's Privacy Policy](https://discord.com/privacy))
 2. **Telegram API**: For Telegram bot functionality (subject to [Telegram's Privacy Policy](https://telegram.org/privacy))
-3. **Game Publishers**: We fetch publicly available update information from game publishers' websites and RSS feeds
+3. **Rollbar**: For error tracking (subject to [Rollbar's Privacy Policy](https://rollbar.com/privacy))
+4. **Game Publishers**: We fetch publicly available update information from game publishers' websites and RSS feeds
 
 We are not responsible for the privacy practices of these third-party services.
 
