@@ -83,7 +83,7 @@ describe('Telegram bot', () => {
 
       expect(await bot.sendMessage(new Channel('1', bot), 'Hi')).toBe(false);
       expect(attempts).toBe(6);
-    }, 30_000);
+    });
   });
 
   test('keeps no data after the last unsubscription, even with an old custom prefix', () => {

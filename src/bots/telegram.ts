@@ -1,4 +1,3 @@
-import Queue from 'smart-request-balancer';
 import { Context, Telegraf, TelegramError } from 'telegraf';
 import Channel from '../channel.js';
 import Command from '../commands/command.js';
@@ -15,18 +14,17 @@ import Permissions from '../permissions.js';
 import User, { UserRole } from '../user.js';
 import { mapAsync } from '../util/array_util.js';
 import rollbar_client from '../util/rollbar_client.js';
-import { assertIsDefined } from '../util/util.js';
+import SendQueue from '../util/send_queue.js';
+import { assertIsDefined, sleep } from '../util/util.js';
 import type { BotMessage } from './bot.js';
 import { BotClient } from './bot.js';
 
-enum MessageType {
-  notification = 'notification',
-  command = 'command',
-}
-enum ChatType {
-  private = 'private',
-  group = 'group',
-}
+/** The time between two messages to the same private chat in ms, see docs/APIS.md. */
+const PRIVATE_CHAT_INTERVAL = 1000;
+/** The time between two messages to the same group or channel in ms (20 per minute). */
+const GROUP_CHAT_INTERVAL = 3000;
+/** The time between two messages to any chats in ms (30 per second). */
+const MESSAGE_INTERVAL = 1000 / 30;
 
 /** How often to try again if a message could not be sent. */
 const MAX_SEND_MESSAGE_RETRIES = 5;
@@ -42,8 +40,7 @@ type SendResult = {
 export default class TelegramBot extends BotClient {
   private static standardBot: TelegramBot;
   private bot: Telegraf<Context>;
-  private queue: Queue;
-  private ruleNames: { [m in MessageType]: { [c in ChatType]: string } };
+  private queue = new SendQueue(MESSAGE_INTERVAL);
   private channelAuthorID = '-322';
 
   constructor(
@@ -62,44 +59,6 @@ export default class TelegramBot extends BotClient {
         this.logger,
       );
     });
-    this.queue = new Queue({
-      rules: {
-        notificationPrivate: {
-          // Rule for sending notification messages to individuals
-          rate: 1, // one message
-          limit: 1, // per second
-          priority: 2,
-        },
-        notificationGroup: {
-          // Rule for sending notification messages to groups
-          rate: 20, // 20 messages
-          limit: 60, // per minute,
-          priority: 2,
-        },
-        commandPrivate: {
-          // Rule for replying to individual chat commands
-          rate: 1, // one message
-          limit: 1, // per second
-          priority: 1,
-        },
-        commandGroup: {
-          // Rule for replying to group chat commands
-          rate: 20, // 20 messages
-          limit: 60, // per minute,
-          priority: 1,
-        },
-      },
-    });
-    this.ruleNames = {
-      notification: {
-        private: 'notificationPrivate',
-        group: 'notificationGroup',
-      },
-      command: {
-        private: 'commandPrivate',
-        group: 'commandGroup',
-      },
-    };
   }
 
   public static getBot(): TelegramBot {
@@ -434,39 +393,12 @@ export default class TelegramBot extends BotClient {
         this.logger.info(`Not adding message to queue for disabled channel ${channel.label}`);
         return false;
       }
-      const messageType: MessageType =
-        messageText instanceof Notification ? MessageType.notification : MessageType.command;
       // Only private chats have a positive ID. Asking Telegram for the chat type instead would
       // take one more request per message, outside of the queue's rate limit.
-      const chatType: ChatType = channel.id.startsWith('-') ? ChatType.group : ChatType.private;
-      const rule = this.ruleNames[messageType][chatType];
+      const interval = channel.id.startsWith('-') ? GROUP_CHAT_INTERVAL : PRIVATE_CHAT_INTERVAL;
 
-      let retryCount = 0;
-      return await this.queue.request(
-        async (retry) => {
-          const { sent, retryDelay } = await this.sendMessageInstantly(
-            channel,
-            messageText,
-            retryCount,
-          );
-          if (retryDelay === undefined) {
-            return sent;
-          }
-          if (retryCount >= MAX_SEND_MESSAGE_RETRIES) {
-            this.logger.warn(
-              `Max retries reached for channel ${channel.label}, message will not be sent.`,
-            );
-            return false;
-          }
-          retryCount += 1;
-          this.logger.warn(
-            `Retrying in ${retryDelay} s for channel ${channel.label} (retry ${retryCount} of ${MAX_SEND_MESSAGE_RETRIES}).`,
-          );
-          retry(retryDelay);
-          return false;
-        },
-        channel.id,
-        rule,
+      return await this.queue.run(channel.id, interval, () =>
+        this.sendMessageWithRetries(channel, messageText),
       );
     } catch (error) {
       rollbar_client.reportCaughtError(
@@ -475,6 +407,34 @@ export default class TelegramBot extends BotClient {
         this.logger,
       );
       return false;
+    }
+  }
+
+  /** Sends a message, trying again if it fails for a reason that can pass. */
+  private async sendMessageWithRetries(
+    channel: Channel,
+    messageText: BotMessage,
+  ): Promise<boolean> {
+    for (let retryCount = 0; ; retryCount += 1) {
+      await this.queue.waitForSlot();
+      const { sent, retryDelay } = await this.sendMessageInstantly(
+        channel,
+        messageText,
+        retryCount,
+      );
+      if (retryDelay === undefined) {
+        return sent;
+      }
+      if (retryCount >= MAX_SEND_MESSAGE_RETRIES) {
+        this.logger.warn(
+          `Max retries reached for channel ${channel.label}, message will not be sent.`,
+        );
+        return false;
+      }
+      this.logger.warn(
+        `Retrying in ${retryDelay} s for channel ${channel.label} (retry ${retryCount + 1} of ${MAX_SEND_MESSAGE_RETRIES}).`,
+      );
+      await sleep(retryDelay * 1000);
     }
   }
 
