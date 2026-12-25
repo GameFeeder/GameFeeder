@@ -29,7 +29,7 @@
     "watch": "tsc --watch"
   },
   "dependencies": {
-    "discord.js": "14.28.1",
+    "discord.js": "14.29.0",
     "escape-string-regexp": "5.0.0",
     "htmlparser2": "12.0.0",
     "lodash": "4.18.1",
