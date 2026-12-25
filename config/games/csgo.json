@@ -16,7 +16,7 @@
   "color": "#000000",
   "icon": "https://i.imgur.com/pCAdknR.jpeg",
   "providers": {
-    "steam": { "appID": 730 },
+    "steam": { "appID": 730, "feeds": ["steam_community_announcements"] },
     "rss": []
   }
 }

@@ -1,4 +1,3 @@
-import Queue from 'smart-request-balancer';
 import { Context, Telegraf, TelegramError } from 'telegraf';
 import Channel from '../channel.js';
 import Command from '../commands/command.js';
@@ -15,26 +14,33 @@ import Permissions from '../permissions.js';
 import User, { UserRole } from '../user.js';
 import { mapAsync } from '../util/array_util.js';
 import rollbar_client from '../util/rollbar_client.js';
-import { assertIsDefined } from '../util/util.js';
+import SendQueue from '../util/send_queue.js';
+import { assertIsDefined, sleep } from '../util/util.js';
 import type { BotMessage } from './bot.js';
 import { BotClient } from './bot.js';
 
-enum MessageType {
-  notification = 'notification',
-  command = 'command',
-}
-enum ChatType {
-  private = 'private',
-  group = 'group',
-}
+/** The time between two messages to the same private chat in ms, see docs/APIS.md. */
+const PRIVATE_CHAT_INTERVAL = 1000;
+/** The time between two messages to the same group or channel in ms (20 per minute). */
+const GROUP_CHAT_INTERVAL = 3000;
+/** The time between two messages to any chats in ms (30 per second). */
+const MESSAGE_INTERVAL = 1000 / 30;
 
+/** How often to try again if a message could not be sent. */
 const MAX_SEND_MESSAGE_RETRIES = 5;
+
+/** The outcome of one attempt to send a message. */
+type SendResult = {
+  /** Whether the message was sent. */
+  sent: boolean;
+  /** The delay in seconds before trying again, if that could help. */
+  retryDelay?: number;
+};
 
 export default class TelegramBot extends BotClient {
   private static standardBot: TelegramBot;
   private bot: Telegraf<Context>;
-  private queue: Queue;
-  private ruleNames: { [m in MessageType]: { [c in ChatType]: string } };
+  private queue = new SendQueue(MESSAGE_INTERVAL);
   private channelAuthorID = '-322';
 
   constructor(
@@ -53,44 +59,6 @@ export default class TelegramBot extends BotClient {
         this.logger,
       );
     });
-    this.queue = new Queue({
-      rules: {
-        notificationPrivate: {
-          // Rule for sending notification messages to individuals
-          rate: 1, // one message
-          limit: 1, // per second
-          priority: 2,
-        },
-        notificationGroup: {
-          // Rule for sending notification messages to groups
-          rate: 20, // 20 messages
-          limit: 60, // per minute,
-          priority: 2,
-        },
-        commandPrivate: {
-          // Rule for replying to individual chat commands
-          rate: 1, // one message
-          limit: 1, // per second
-          priority: 1,
-        },
-        commandGroup: {
-          // Rule for replying to group chat commands
-          rate: 20, // 20 messages
-          limit: 60, // per minute,
-          priority: 1,
-        },
-      },
-    });
-    this.ruleNames = {
-      notification: {
-        private: 'notificationPrivate',
-        group: 'notificationGroup',
-      },
-      command: {
-        private: 'commandPrivate',
-        group: 'commandGroup',
-      },
-    };
   }
 
   public static getBot(): TelegramBot {
@@ -263,11 +231,9 @@ export default class TelegramBot extends BotClient {
   }
 
   public async getUserCount(game?: Game): Promise<number> {
-    const channels = this.getBotChannels();
-
-    if (game) {
-      channels.filter((channel) => channel.gameSubs.includes(game));
-    }
+    const channels = this.getBotChannels().filter(
+      (channel) => !game || channel.gameSubs.includes(game),
+    );
 
     const userCounts = await mapAsync(channels, (botChannel) => botChannel.getUserCount());
     const userCount = userCounts.reduce((prevValue, curValue) => prevValue + curValue, 0);
@@ -275,11 +241,9 @@ export default class TelegramBot extends BotClient {
   }
 
   public getChannelCount(game?: Game): number {
-    const channels = this.getBotChannels();
-
-    if (game) {
-      channels.filter((channel) => channel.gameSubs.includes(game));
-    }
+    const channels = this.getBotChannels().filter(
+      (channel) => !game || channel.gameSubs.includes(game),
+    );
 
     return channels.length;
   }
@@ -290,8 +254,15 @@ export default class TelegramBot extends BotClient {
   }
 
   public registerCommand(command: Command): void {
-    this.bot.on('message', (ctx) => this.onMessage(ctx, command));
-    this.bot.on('channel_post', (ctx) => this.onMessage(ctx, command));
+    // Not awaited: the next updates are only fetched once the handlers are done, so a reply
+    // waiting for its retry would keep the bot from answering anyone else.
+    const handleMessage = (ctx: Context) => {
+      this.onMessage(ctx, command).catch((error) =>
+        rollbar_client.reportCaughtError('Failed to handle Telegram message', error, this.logger),
+      );
+    };
+    this.bot.on('message', handleMessage);
+    this.bot.on('channel_post', handleMessage);
     this.bot.on('channel_post', (ctx) => {
       if (ctx === undefined) {
         this.logger.debug('Undefined ctx');
@@ -415,31 +386,23 @@ export default class TelegramBot extends BotClient {
     this.logger.info(`Stopped bot.`);
   }
 
-  public async sendMessage(
-    channel: Channel,
-    messageText: BotMessage,
-    retryAttempt = 0,
-  ): Promise<boolean> {
+  public async sendMessage(channel: Channel, messageText: BotMessage): Promise<boolean> {
     try {
       if (channel.disabled) {
         // TODO: Make this a debug log once verified to be working properly
         this.logger.info(`Not adding message to queue for disabled channel ${channel.label}`);
         return false;
       }
-      const chat = await this.bot.telegram.getChat(channel.id);
-      const messageType: MessageType =
-        messageText instanceof Notification ? MessageType.notification : MessageType.command;
-      const chatType: ChatType = chat.type === 'private' ? ChatType.private : ChatType.group;
-      const rule = this.ruleNames[messageType][chatType];
-      await this.queue.request(
-        () => this.sendMessageInstantly(channel, messageText, retryAttempt),
-        channel.id,
-        rule,
+      // Only private chats have a positive ID. Asking Telegram for the chat type instead would
+      // take one more request per message, outside of the queue's rate limit.
+      const interval = channel.id.startsWith('-') ? GROUP_CHAT_INTERVAL : PRIVATE_CHAT_INTERVAL;
+
+      return await this.queue.run(channel.id, interval, () =>
+        this.sendMessageWithRetries(channel, messageText),
       );
-      return true;
     } catch (error) {
       rollbar_client.reportCaughtError(
-        `Failed to add message for channel ${channel.label} in the queue`,
+        `Failed to send message to channel ${channel.label}`,
         error,
         this.logger,
       );
@@ -447,31 +410,46 @@ export default class TelegramBot extends BotClient {
     }
   }
 
+  /** Sends a message, trying again if it fails for a reason that can pass. */
+  private async sendMessageWithRetries(
+    channel: Channel,
+    messageText: BotMessage,
+  ): Promise<boolean> {
+    for (let retryCount = 0; ; retryCount += 1) {
+      await this.queue.waitForSlot();
+      const { sent, retryDelay } = await this.sendMessageInstantly(
+        channel,
+        messageText,
+        retryCount,
+      );
+      if (retryDelay === undefined) {
+        return sent;
+      }
+      if (retryCount >= MAX_SEND_MESSAGE_RETRIES) {
+        this.logger.warn(
+          `Max retries reached for channel ${channel.label}, message will not be sent.`,
+        );
+        return false;
+      }
+      this.logger.warn(
+        `Retrying in ${retryDelay} s for channel ${channel.label} (retry ${retryCount + 1} of ${MAX_SEND_MESSAGE_RETRIES}).`,
+      );
+      await sleep(retryDelay * 1000);
+    }
+  }
+
   private async sendMessageInstantly(
     channel: Channel,
     messageText: BotMessage,
-    retryAttempt = 0,
-  ): Promise<boolean> {
+    retryCount: number,
+  ): Promise<SendResult> {
     if (channel.disabled) {
       // TODO: Make this a debug log once verified to be working properly
       this.logger.info(`Skipping message for disabled channel ${channel.label}`);
-      return false;
+      return { sent: false };
     }
-    // TODO: Fix permission check
-    // try {
-    //   const permissions = await this.getUserPermissions(await this.getUser(), channel);
-    //   // Check if the bot can write to this channel
-    //   if (!permissions.canWrite) {
-    //     if (this.removeData(channel)) {
-    //       this.logger.warn(`Can't write to channel, removing all data.`);
-    //     }
-    //     return false;
-    //   }
-    // } catch (error) {
-    //   this.logger.error(`Failed to get user permissions while sending to channel:\n${error}`);
-    //   return false;
-    // }
 
+    // TODO: Check whether the bot can write to this channel
     // Set up the message
     const document = TelegramBot.documentFrom(messageText);
     const text = fitDocument(document, renderTelegram, TELEGRAM_MESSAGE, telegramTextLength);
@@ -481,23 +459,10 @@ export default class TelegramBot extends BotClient {
     // Send the message
     try {
       await this.bot.telegram.sendMessage(channel.id, text, options);
+      return { sent: true };
     } catch (error) {
-      // Log the appropriate error
-      const isRetriable = this.handleTelegramError(error as TelegramError, channel);
-      if (isRetriable && retryAttempt <= MAX_SEND_MESSAGE_RETRIES) {
-        this.logger.warn(
-          `This was attempt ${retryAttempt} of ${MAX_SEND_MESSAGE_RETRIES} for channel ${channel.label}. Retrying... `,
-        );
-        this.sendMessage(channel, messageText, retryAttempt + 1);
-        return false;
-      }
-
-      this.logger.warn(
-        `Max retries reached for channel ${channel.label}, message will not be sent.`,
-      );
-      return false;
+      return { sent: false, retryDelay: this.handleSendError(error, channel, retryCount) };
     }
-    return true;
   }
 
   /** Turns anything a bot can be asked to send into one tree.
@@ -524,17 +489,28 @@ export default class TelegramBot extends BotClient {
     return message.toDocument();
   }
 
-  /**
-   * Handles a Telegram error and returns whether the error is retriable.
+  /** Handles an error that occurred while sending a message.
    *
-   * @private
-   * @param {TelegramError} error
-   * @param {Channel} channel
-   * @return {*}  {boolean}
-   * @memberof TelegramBot
+   * @param error - The error that occurred.
+   * @param channel - The channel the message was sent to.
+   * @param retryCount - How often sending the message has been retried already.
+   * @returns The delay in seconds before trying again, or undefined if that can't help.
    */
-  private handleTelegramError(error: TelegramError, channel: Channel): boolean {
-    const errorCode = error.response.error_code;
+  private handleSendError(
+    error: unknown,
+    channel: Channel,
+    retryCount: number,
+  ): number | undefined {
+    // 1, 2, 4, ... seconds
+    const backoff = 2 ** retryCount;
+
+    if (!(error instanceof TelegramError)) {
+      // We never got an answer from Telegram, e.g. because of a connection problem
+      this.logger.error(`Failed to reach Telegram for channel ${channel.label}:\n${error}`);
+      return backoff;
+    }
+
+    const errorCode = error.code;
     this.logger.error(
       `Failed to send message to channel ${channel.label}, error code ${errorCode}:\n${error.description}`,
     );
@@ -543,21 +519,29 @@ export default class TelegramBot extends BotClient {
     // - Bot was blocked by the user
     // - Bot was kicked from the group
     // - User is deactivated
-    if (errorCode == 403) {
+    if (errorCode === 403) {
       this.logger.warn(`Bot restricted from posting to ${channel.label}, disabling.`);
       channel.disabled = true;
-      return false;
+      return undefined;
     }
 
     // When a group is updated to a supergroup the id changes
     if (
-      errorCode == 400 &&
+      errorCode === 400 &&
       error.description.includes('group chat was upgraded to a supergroup chat')
     ) {
       this.logger.warn(`Channel ${channel.label} has changed, disabling`);
       channel.disabled = true;
-      return false;
+      return undefined;
     }
-    return true;
+
+    // We are sending too fast, Telegram tells us how long to wait
+    if (errorCode === 429) {
+      return error.parameters?.retry_after ?? backoff;
+    }
+
+    // Telegram has problems of its own. Any other error is about the message itself, which
+    // would be rejected again.
+    return errorCode >= 500 ? backoff : undefined;
   }
 }

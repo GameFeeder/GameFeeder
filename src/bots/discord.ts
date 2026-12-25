@@ -3,6 +3,8 @@ import {
   type APIEmbed,
   BaseGuildTextChannel,
   Client,
+  DiscordAPIError,
+  type Channel as DiscordChannel,
   DMChannel,
   EmbedBuilder,
   Events,
@@ -14,6 +16,7 @@ import {
   PermissionFlagsBits,
   PermissionsBitField,
   type PresenceData,
+  RESTJSONErrorCodes,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
   SlashCommandBuilder,
   TextChannel,
@@ -224,17 +227,49 @@ export default class DiscordBot extends BotClient {
     return UserRole.USER;
   }
 
-  // eslint-disable-next-line require-await
+  /** Gets the Discord channel with the given ID.
+   *
+   * The cache is not complete: it holds no DM channels after a restart, for example. So a
+   * channel missing from it says nothing about our access, and Discord has to be asked.
+   *
+   * @param id - The ID of the channel.
+   * @returns The channel, or undefined if Discord confirmed that the bot has no access to it.
+   * @throws If the channel could not be looked up, e.g. because the Discord API is down.
+   */
+  private async fetchDiscordChannel(id: string): Promise<DiscordChannel | undefined> {
+    const cachedChannel = this.bot.channels.cache.get(id);
+    if (cachedChannel) {
+      return cachedChannel;
+    }
+
+    try {
+      const discordChannel = await this.bot.channels.fetch(id);
+      if (!discordChannel) {
+        throw new Error(`Discord channel ${id} could not be resolved.`);
+      }
+      return discordChannel;
+    } catch (error) {
+      if (
+        error instanceof DiscordAPIError &&
+        (error.code === RESTJSONErrorCodes.UnknownChannel ||
+          error.code === RESTJSONErrorCodes.MissingAccess)
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   public async getUserPermissions(user: User, channel: Channel): Promise<Permissions | undefined> {
     const channels = this.bot.channels;
 
     // This probably means that the Discord API is down
     assertIsDefined(channels);
 
-    const discordChannel = this.bot.channels.cache.get(channel.id);
+    const discordChannel = await this.fetchDiscordChannel(channel.id);
 
     if (!discordChannel) {
-      // The user has been kicked from the channel
+      // The channel was deleted or the user has been kicked from the channel
       return new Permissions(false, false, false, false);
     }
 
@@ -315,30 +350,35 @@ export default class DiscordBot extends BotClient {
   }
 
   private addGuildRemovalHandler(): void {
-    this.bot.on('guildDelete', (guild) => {
-      const guildID = guild.id;
-      const channels = this.getBotChannels();
+    this.bot.on('guildDelete', (guild) => this.onGuildRemoved(guild.id));
+  }
 
-      // Remove all channel data of that guild
-      channels.forEach((channel) => {
-        const discordChannel = this.bot.channels.cache.get(channel.id);
-        if (!discordChannel) {
-          // Can't find the channel, it probably belongs to the guild, remove data
-          return this.onRemoved(channel);
+  /** Removes the data of all channels that belong to the given guild.
+   *
+   * @param guildID - The ID of the guild that the bot was removed from.
+   */
+  private async onGuildRemoved(guildID: string): Promise<void> {
+    for (const channel of this.getBotChannels()) {
+      try {
+        // The channels of the guild are already gone from the cache at this point, but so
+        // are others that we can still access, e.g. DM channels.
+        const discordChannel = await this.fetchDiscordChannel(channel.id);
+
+        if (
+          !discordChannel ||
+          (discordChannel instanceof BaseGuildTextChannel && discordChannel.guildId === guildID)
+        ) {
+          this.onRemoved(channel);
         }
-
-        if (discordChannel instanceof TextChannel) {
-          const channelGuildID = discordChannel.guild.id;
-          if (guildID === channelGuildID) {
-            // The channel belongs to the guild, remove data
-            return this.onRemoved(channel);
-          }
-        }
-
-        // No promise needed otherwise
-        return undefined;
-      });
-    });
+      } catch (error) {
+        // Without an answer from Discord, keep the data
+        rollbar_client.reportCaughtError(
+          `Failed to check access to channel ${channel.label} after a guild removal`,
+          error,
+          this.logger,
+        );
+      }
+    }
   }
 
   addChannelDeleteHandler(): void {
