@@ -60,14 +60,12 @@ describe('Telegram renderer', () => {
   });
 
   describe('escaping', () => {
-    test.each([
-      '2 * 3',
-      'half_life_2',
-      '[YOUR NAME]',
-      'a `tick',
-    ])('should keep %s exactly as written', (value) => {
-      expect(line(value)).toBe(value);
-    });
+    test.each(['2 * 3', 'half_life_2', '[YOUR NAME]', 'a `tick'])(
+      'should keep %s exactly as written',
+      (value) => {
+        expect(line(value)).toBe(value);
+      },
+    );
 
     test('should escape the characters HTML reads as markup', () => {
       expect(line('<b>Fish & Chips</b>')).toBe('&lt;b&gt;Fish &amp; Chips&lt;/b&gt;');
