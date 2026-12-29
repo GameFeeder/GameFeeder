@@ -307,17 +307,21 @@ export default abstract class BotClient {
    * @returns The channels subscribed to this bot client.
    */
   public getBotChannels(): Channel[] {
-    return DataManager.getSubscriberData()[this.name].map((jsonChannel: Subscriber) => {
-      const subs = jsonChannel.gameSubs.map((gameName) => Game.getGameByName(gameName));
-      return new Channel(
-        jsonChannel.id,
-        this,
-        subs,
-        jsonChannel.prefix,
-        jsonChannel.label,
-        jsonChannel.disabled,
-      );
-    });
+    return DataManager.getSubscriberData()[this.name].map((subscriber) =>
+      this.channelFromData(subscriber),
+    );
+  }
+
+  /** Creates the channel described by the given subscriber data. */
+  private channelFromData(subscriber: Subscriber): Channel {
+    return new Channel(
+      subscriber.id,
+      this,
+      subscriber.gameSubs.map((gameName) => Game.getGameByName(gameName)),
+      subscriber.prefix,
+      subscriber.label,
+      subscriber.disabled,
+    );
   }
 
   /** Gets a BotChannel by its ID.
@@ -326,28 +330,11 @@ export default abstract class BotClient {
    * @returns The BotChannel with the specified ID.
    */
   public getChannelByID(id: string): Channel {
-    const channels = DataManager.getSubscriberData()[this.name];
+    const subscriber = DataManager.getSubscriberData()[this.name].find(
+      (sub) => String(id) === String(sub.id),
+    );
 
-    let gameSubs: Game[] = [];
-    let prefix: string | undefined;
-    let label: string | undefined;
-    let disabled: boolean | undefined;
-
-    // Check if the channel is already registered
-    for (const sub of channels) {
-      if (String(id) === String(sub.id)) {
-        // Update properties
-        gameSubs = sub.gameSubs.map((gameName) => {
-          return Game.getGameByName(gameName);
-        });
-        prefix = sub.prefix;
-        label = sub.label;
-        disabled = sub.disabled;
-        break;
-      }
-    }
-
-    return new Channel(id, this, gameSubs, prefix, label, disabled);
+    return subscriber ? this.channelFromData(subscriber) : new Channel(id, this);
   }
 
   /** Sends a message to a channel.
@@ -384,7 +371,7 @@ export default abstract class BotClient {
     if (subscribers) {
       for (const channelData of subscribers) {
         if (channelData.gameSubs?.includes(game.name)) {
-          const channel = this.getChannelByID(channelData.id);
+          const channel = this.channelFromData(channelData);
           this.sendMessage(channel, message);
         }
       }
@@ -402,7 +389,7 @@ export default abstract class BotClient {
     if (subscribers) {
       for (const channelData of subscribers) {
         if (channelData.gameSubs?.length !== 0) {
-          const channel = this.getChannelByID(channelData.id);
+          const channel = this.channelFromData(channelData);
           await this.sendMessage(channel, message);
         }
       }

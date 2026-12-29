@@ -112,6 +112,11 @@ export default class Channel {
   }
 
   set disabled(value: boolean) {
+    // Every message on Telegram enables its channel, don't save that if nothing changed
+    if (this._disabled === value) {
+      return;
+    }
+
     // Save locally
     this.bot.logger.debug(`Channel ${this.label} has been ${value ? 'disabled' : 'enabled'}`);
     this._disabled = value;
