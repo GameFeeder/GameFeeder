@@ -35,13 +35,12 @@ describe('Commands', () => {
   }
 
   describe('notifyAll', () => {
-    test.each([
-      'See the site for more info',
-      'New options are here',
-      'Check your config',
-    ])("is not mistaken for another command by the message '%s'", async (text) => {
-      expect(await send(`/notifyAll ${text}`)).toBe(`Notifying all subs with:\n\n"${text}"`);
-    });
+    test.each(['See the site for more info', 'New options are here', 'Check your config'])(
+      "is not mistaken for another command by the message '%s'",
+      async (text) => {
+        expect(await send(`/notifyAll ${text}`)).toBe(`Notifying all subs with:\n\n"${text}"`);
+      },
+    );
   });
 
   test.each(['about', 'info'])("'%s' shows the about text", async (name) => {
@@ -63,13 +62,12 @@ describe('Commands', () => {
       expect(await send(content)).toContain(expected);
     });
 
-    test.each([
-      '/roll 101 d6',
-      '/roll 999999999 d6',
-      '/roll d1000001',
-    ])("'%s' is rejected as too much", async (content) => {
-      expect(await send(content)).toContain("That's too much to roll!");
-    });
+    test.each(['/roll 101 d6', '/roll 999999999 d6', '/roll d1000001'])(
+      "'%s' is rejected as too much",
+      async (content) => {
+        expect(await send(content)).toContain("That's too much to roll!");
+      },
+    );
 
     test('does not react to other words starting with an r', async () => {
       expect(await send('/restart')).toContain("I don't know a command named 'restart'");
