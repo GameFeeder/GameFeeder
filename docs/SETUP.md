@@ -1,6 +1,6 @@
 # Setting up the bot <!-- omit in toc -->
 
-This document will guide you through
+This document will guide you through setting up the bot on your own machine, either directly or with Docker.
 
 This guide is meant to be beginner-friendly. If you run into any problems during the setup or if you have suggestions to improve this guide, please open an [issue on GitHub](https://github.com/GameFeeder/GameFeeder/issues/new/choose) and we will be happy to help you out.
 
@@ -15,7 +15,6 @@ This guide is meant to be beginner-friendly. If you run into any problems during
     - [Telegram Bot](#telegram-bot)
   - [Test the setup](#test-the-setup)
 - [Docker containers](#docker-containers)
-  - [Using the VSCode Dev Container](#using-the-vscode-dev-container)
   - [Using the production-ready Docker image \& Docker Compose](#using-the-production-ready-docker-image--docker-compose)
 
 ## Local setup
@@ -76,19 +75,11 @@ To find out your ID, you can use [@get_id_bot](https://telegram.me/get_id_bot) o
 
 ### Test the setup
 
-The bot should now work! You can now test the setup by inviting the bot client of your choice and sending it the `start` command (`!start` on Discord, `/start` on Telegram).
+The bot should now work! You can now test the setup by inviting the bot client of your choice and sending it the `start` command (`/start`).
 
 ## Docker containers
 
 You can use Docker containers in order to run the bot without worrying about other system dependencies. The only requirement is [Docker Engine](https://docs.docker.com/install/) 18.06.0+.
-
-### Using the VSCode Dev Container
-
-> Location: `/.devcontainer/Dockerfile`
-
-This is meant to be used as a dev container. VSCode can utilize this automatically. For more information check out the [official VSCode guide](https://code.visualstudio.com/docs/remote/containers) on developing inside a container.
-
-If you are using Windows, you can also leverage the WSL with no further configuration necessary. Just follow the steps described [here](https://code.visualstudio.com/docs/remote/wsl).
 
 ### Using the production-ready Docker image & Docker Compose
 

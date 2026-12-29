@@ -86,13 +86,12 @@ describe('Discord renderer', () => {
       expect(line('- not a list')).toBe('\\- not a list');
     });
 
-    test.each([
-      '# not a heading',
-      '> not a quote',
-      '1. not a list',
-    ])('should defuse %s', (value) => {
-      expect(line(value)).toBe(`\\${value}`);
-    });
+    test.each(['# not a heading', '> not a quote', '1. not a list'])(
+      'should defuse %s',
+      (value) => {
+        expect(line(value)).toBe(`\\${value}`);
+      },
+    );
 
     test('should leave a hyphen in the middle of a line alone', () => {
       expect(line('Half-Life 2')).toBe('Half-Life 2');

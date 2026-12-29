@@ -46,3 +46,18 @@ jobs:
 
         env:
           CI: true
+
+  Docker:
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout the source code
+        uses: actions/checkout@v7.0.1
+
+      - name: Build the production image
+        run: docker build . --target production --build-arg NODE_VERSION=$(cat .nvmrc) --tag gamefeeder:ci
+
+      # The compiled bot can fail to start even if the tests pass. The example config has both
+      # clients disabled, so no tokens are needed.
+      - name: Check that the bot starts
+        run: bash .github/scripts/check-startup.sh gamefeeder:ci

@@ -55,13 +55,7 @@ export type VideoNode = {
 
 /** A node that can appear inside a block of text. */
 export type InlineNode =
-  | TextNode
-  | BreakNode
-  | StyleNode
-  | InlineCodeNode
-  | LinkNode
-  | ImageNode
-  | VideoNode;
+  TextNode | BreakNode | StyleNode | InlineCodeNode | LinkNode | ImageNode | VideoNode;
 
 /** A paragraph of text. */
 export type ParagraphNode = {
@@ -136,13 +130,7 @@ export type SeparatorNode = {
 
 /** A node that stands on its own, separated from its siblings by a blank line. */
 export type BlockNode =
-  | ParagraphNode
-  | HeadingNode
-  | ListNode
-  | QuoteNode
-  | CodeNode
-  | TableNode
-  | SeparatorNode;
+  ParagraphNode | HeadingNode | ListNode | QuoteNode | CodeNode | TableNode | SeparatorNode;
 
 /** The root of a parsed document. */
 export type RootNode = {
@@ -152,12 +140,7 @@ export type RootNode = {
 
 /** Any node of the tree. */
 export type MarkupNode =
-  | RootNode
-  | BlockNode
-  | InlineNode
-  | ListItemNode
-  | TableRowNode
-  | TableCellNode;
+  RootNode | BlockNode | InlineNode | ListItemNode | TableRowNode | TableCellNode;
 
 const INLINE_TYPES = new Set<MarkupNode['type']>([
   'text',

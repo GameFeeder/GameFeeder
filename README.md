@@ -1,12 +1,11 @@
 ![CI status](https://img.shields.io/github/actions/workflow/status/GameFeeder/GameFeeder/ci-flow.yml?branch=main)
 ![Release](https://img.shields.io/github/v/release/GameFeeder/GameFeeder)
-![Docker image size](https://img.shields.io/docker/image-size/gamefeeder/gamefeeder/latest)
 
 # GameFeeder <!-- omit in toc -->
 
 You can use this bot to get notified about updates and blog posts for multiple games. With the commands you can modify which notifications you want to receive.
 
-Available on Discord and Telegram soon<sup>TM</sup>.
+Available on Discord and Telegram.
 
 A TypeScript port of the [dota2UpdatesBot](https://github.com/zachkont/dotaUpdatesBot) by [/u/karaflix](https://www.reddit.com/message/compose/?to=karaflix), supporting multiple clients and games.
 
@@ -48,15 +47,15 @@ On Telegram, the bot runs publicly as **@AnnounceBot**. The best way to use the 
 
 #### Local setup
 
-You can also download production-ready images from the [dockerhub repo](https://hub.docker.com/r/gamefeeder/gamefeeder/tags). You will still need your own configuration and data files for it to work (more info about how to do that in [CONTRIBUTING.md](CONTRIBUTING.md)).
+You can also download production-ready images from the [GitHub container registry](https://github.com/GameFeeder/GameFeeder/pkgs/container/gamefeeder%2Fgamefeeder). You will still need your own configuration and data files for it to work (more info about how to do that in [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ### Commands
 
 So far, we are providing the following commands:
 
-- The default prefix on Telegram is `/`.
-- The default prefix on Discord is `!`.
-- You can also use the bot's tag as prefix.
+- All commands start with `/`.
+- On Discord, they are slash commands. Their names are written in kebab-case, e.g. `/notify-all`, and everything after the name goes into the `args` option.
+- On Telegram, you can also use the bot's tag as prefix.
 
 | Command                                         | Role  | Summary                                                                         |
 | ----------------------------------------------- | ----- | ------------------------------------------------------------------------------- |
@@ -72,7 +71,6 @@ So far, we are providing the following commands:
 | `roll <dice count> <dice type> <modifier>`      | User  | Roll some dice.                                                                 |
 | `subscribe <game name>`                         | Admin | Subscribe to a game's feed.                                                     |
 | `unsubscribe <game name>`                       | Admin | Unsubscribe from a game's feed.                                                 |
-| `prefix <new prefix>`                           | Admin | Change the prefix the bot uses on this channel.                                 |
 | `notifyAll <message>`                           | Owner | Send a message to all subscribers.                                              |
 | `notifyGameSubs (<game name>) <message>`        | Owner | Send a message to all subscribers of a game.                                    |
 | `telegramCmds`                                  | Owner | Simplifies the command registration on Telegram by printing the command string. |
@@ -133,7 +131,7 @@ So far, we are supporting the following games:
 
 ### Contributing
 
-We welcome all contributors, especially beginners! Please refer to the [contributing guidelines](CONTRIBUTE.md).
+We welcome all contributors, especially beginners! Please refer to the [contributing guidelines](CONTRIBUTING.md).
 
 ---
 
@@ -141,9 +139,9 @@ We welcome all contributors, especially beginners! Please refer to the [contribu
 
 ### Privacy
 
-As long as you have subscriptions active or a custom prefix defined, we are storing the ID of that channel (unencrypted) on our server.
+As long as you have subscriptions active, we are storing the ID of that channel (unencrypted) on our server.
 
-You can remove it again by unsubscribing from every feed and resetting the prefix.
+You can remove it again by unsubscribing from every feed. Read more in our [privacy policy](PRIVACY.md).
 
 ### License
 
