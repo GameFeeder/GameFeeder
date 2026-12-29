@@ -35,7 +35,7 @@ export default class CommandGroup extends Command {
         const { group } = match.groups;
 
         if (!group) {
-          this.defaultAction(
+          await this.defaultAction(
             new Message(message.user, message.channel, '', message.timestamp),
             match,
           );
@@ -63,7 +63,7 @@ export default class CommandGroup extends Command {
           await matchingCmd.execute(newMessage, cmdMatch);
         } else {
           // No match found, execute default action
-          this.defaultAction(newMessage, match);
+          await this.defaultAction(newMessage, match);
         }
       },
       role,

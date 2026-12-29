@@ -80,7 +80,7 @@ const startCmd = new SimpleAction('start', 'Get started with the GameFeeder.', a
 const aboutCmd = new NoLabelAction(
   'about',
   'Display info about the bot.',
-  /^\s*(about)|(info)\s*$/,
+  /^\s*(?:about|info)\s*$/,
   async (message) => {
     const name = ProjectManager.getName();
     const gitLink = ProjectManager.getURL();
@@ -268,7 +268,7 @@ const unsubCmd = new TwoPartCommand(
 const settingsCmd = new NoLabelAction(
   'settings',
   'Display an overview of the settings you can configure for the bot.',
-  /^\s*(settings)|(options)|(config)\s*$/,
+  /^\s*(?:settings|options|config)\s*$/,
   async (message) => {
     const channel = message.channel;
     const blocks: BlockNode[] = [
@@ -462,15 +462,20 @@ const flipCmd = new SimpleAction(
   UserRole.USER,
 );
 
+/** The most dice a single roll may throw. Without a limit, one message could exhaust the memory. */
+const MAX_DICE_COUNT = 100;
+/** The most sides a die may have. */
+const MAX_DICE_TYPE = 1_000_000;
+
 /** Roll command, used to roll some dice. */
 const rollCmd = new TwoPartCommand(
   'roll',
   'Roll some dice.',
   'roll <dice count> <dice type> <modifier>',
   // Group trigger
-  /^\s*r(?:oll)?\s*(?<group>.*?)\s*$/,
+  /^\s*r(?:oll)?(?=\s|\d|d\d|$)\s*(?<group>.*?)\s*$/,
   // Action trigger
-  /^(?:(?<diceCountStr>\d+)\s*)?d(?<diceTypeStr>\d+)(?:\s*(?<modifierStr>(?:\+|-)\d+))?$/,
+  /^\s*(?:(?<diceCountStr>\d+)\s*)?d(?<diceTypeStr>\d+)(?:\s*(?<modifierStr>(?:\+|-)\d+))?$/,
   // Action
   async (message, match) => {
     const { diceCountStr, diceTypeStr, modifierStr } = matchGroups(match);
@@ -484,6 +489,13 @@ const rollCmd = new TwoPartCommand(
     let diceType = diceTypeStr ? parseInt(diceTypeStr, 10) : 12;
     if (diceType <= 1) {
       diceType = 12;
+    }
+
+    if (diceCount > MAX_DICE_COUNT || diceType > MAX_DICE_TYPE) {
+      await message.reply(
+        `That's too much to roll! You can throw up to ${MAX_DICE_COUNT} dice with up to ${MAX_DICE_TYPE} sides each.`,
+      );
+      return;
     }
 
     const modifier = modifierStr ? parseInt(modifierStr, 10) : 0;
