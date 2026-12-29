@@ -11,21 +11,19 @@ describe('Markup escaping', () => {
       expect(escapeDiscord(char)).toBe(`\\${char}`);
     });
 
-    test.each([
-      '(',
-      ')',
-    ])('should leave %s alone, as it only means anything after a bracket', (char) => {
-      expect(escapeDiscord(`a${char}b`)).toBe(`a${char}b`);
-    });
+    test.each(['(', ')'])(
+      'should leave %s alone, as it only means anything after a bracket',
+      (char) => {
+        expect(escapeDiscord(`a${char}b`)).toBe(`a${char}b`);
+      },
+    );
 
-    test.each([
-      '#',
-      '>',
-      '-',
-      '+',
-    ])('should leave %s alone, as it is only markup at a line start', (char) => {
-      expect(escapeDiscord(`a${char}b`)).toBe(`a${char}b`);
-    });
+    test.each(['#', '>', '-', '+'])(
+      'should leave %s alone, as it is only markup at a line start',
+      (char) => {
+        expect(escapeDiscord(`a${char}b`)).toBe(`a${char}b`);
+      },
+    );
 
     test('should leave an ordinary hyphenated word alone', () => {
       expect(escapeDiscord('Half-Life 2')).toBe('Half-Life 2');
@@ -55,16 +53,12 @@ describe('Markup escaping', () => {
   });
 
   describe('escapeDiscordLineStart', () => {
-    test.each([
-      '# heading',
-      '> quote',
-      '- bullet',
-      '+ bullet',
-      '1. item',
-      '2) item',
-    ])('should defuse a line beginning with %s', (line) => {
-      expect(escapeDiscordLineStart(line)).toBe(`\\${line}`);
-    });
+    test.each(['# heading', '> quote', '- bullet', '+ bullet', '1. item', '2) item'])(
+      'should defuse a line beginning with %s',
+      (line) => {
+        expect(escapeDiscordLineStart(line)).toBe(`\\${line}`);
+      },
+    );
 
     test('should keep the indentation in front of the marker', () => {
       expect(escapeDiscordLineStart('  - bullet')).toBe('  \\- bullet');
@@ -120,13 +114,12 @@ describe('Markup escaping', () => {
       expect(sanitizeUrl(url)).toBe(url);
     });
 
-    test.each([
-      'javascript:alert(1)',
-      'data:text/html,<script>',
-      'file:///etc/passwd',
-    ])('should refuse %s', (url) => {
-      expect(sanitizeUrl(url)).toBe('');
-    });
+    test.each(['javascript:alert(1)', 'data:text/html,<script>', 'file:///etc/passwd'])(
+      'should refuse %s',
+      (url) => {
+        expect(sanitizeUrl(url)).toBe('');
+      },
+    );
 
     test('should refuse a URL it cannot resolve', () => {
       expect(sanitizeUrl('//example.com/a')).toBe('');
